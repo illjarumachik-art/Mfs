@@ -81,6 +81,9 @@ export default function SettingsPage() {
                 <div className="mt-3 inline-block rounded-full bg-zinc-100 px-3 py-1 text-sm">
                   {settings.landingKeyMasked} · {settings.landingKeyUsed ? "уже использовался" : "ещё не использовался"}
                 </div>
+                <p className="mt-2 text-xs text-zinc-500">
+                  Локальный ключ копии, не ключ боевого кабинета. Заявки принимаются на POST /api/leads. Повтор того же телефона в течение 10 минут отклоняется.
+                </p>
                 <div className="mt-3">
                   <button
                     className="rounded-full bg-zinc-900 px-4 py-2 text-sm text-white"

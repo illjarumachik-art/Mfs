@@ -24,7 +24,17 @@ npm run dev
 
 - один учебный магазин и два учебных заказа с вымышленными телефонами;
 - статусы, настройки, склад и накладные сохраняются локально;
-- ключ лендинга копии: `crm_local_demo_key_not_for_production` (`POST /api/leads`, заголовок `x-api-key`).
+- ключ лендинга копии: `crm_local_demo_key_not_for_production` (`POST /api/leads`, заголовок `x-api-key`);
+- повторная заявка с того же телефона в течение 10 минут отклоняется.
+
+Пример локальной заявки:
+
+```bash
+curl -X POST http://localhost:3000/api/leads \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: crm_local_demo_key_not_for_production" \
+  -d '{"name":"Тест","phone":"+375291110022","product":"Тест","price":10,"site":"demo-shop.local"}'
+```
 
 ## Заглушки
 
