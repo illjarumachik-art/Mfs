@@ -310,7 +310,7 @@ export function OrdersBoard() {
                     </td>
                     <td className="cursor-pointer p-2" onClick={() => { setIsNew(false); setModal(order); }}>
                       <div>{order.customerName}</div>
-                      <div className="text-xs text-zinc-500">{order.phone}</div>
+                      <div className="whitespace-nowrap text-xs text-zinc-500">{order.phone}</div>
                     </td>
                     <td className="p-2">
                       <span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-500" />
@@ -323,7 +323,11 @@ export function OrdersBoard() {
                     <td className="p-2">
                       <div>{order.service === "belpost" ? "Белпочта" : "Европочта"}</div>
                       <span className="rounded bg-blue-50 px-1.5 text-xs text-blue-700">{order.tariff}</span>
-                      <div className="text-xs text-zinc-500">С лендинга: {order.landingAddress || order.city}</div>
+                      <div className="text-xs text-zinc-500">
+                        {order.source === "manual"
+                          ? `Вручную: ${order.city}`
+                          : `С лендинга: ${order.landingAddress || order.city}`}
+                      </div>
                       {order.track ? <div className="text-xs">{order.track}</div> : null}
                     </td>
                     <td className="p-2">{order.deliveryStatus}</td>
