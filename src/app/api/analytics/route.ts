@@ -34,6 +34,15 @@ export async function GET(request: Request) {
     (sum, order) => sum + order.items.reduce((inner, item) => inner + item.qty, 0),
     0,
   );
+  const monthMap = new Map<string, { month: string; revenue: number; delivered: number }>();
+  for (const order of delivered) {
+    const stamp = new Date(order.deliveredAt || order.createdAt);
+    const month = `${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, "0")}`;
+    const prev = monthMap.get(month) ?? { month, revenue: 0, delivered: 0 };
+    prev.revenue += order.total;
+    prev.delivered += 1;
+    monthMap.set(month, prev);
+  }
   return NextResponse.json({
     success: true,
     from,
@@ -43,6 +52,7 @@ export async function GET(request: Request) {
     soldQty,
     avg: delivered.length ? revenue / delivered.length : 0,
     products: [...soldMap.values()],
+    months: [...monthMap.values()].sort((a, b) => a.month.localeCompare(b.month)),
     inTransitCount: inTransit.length,
     inTransitSum: inTransit.reduce((sum, order) => sum + order.total, 0),
   });
