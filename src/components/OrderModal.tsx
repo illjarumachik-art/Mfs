@@ -155,7 +155,7 @@ export function OrderModal({
               </button>
               <button
                 className={`rounded-xl px-3 py-2 text-sm ${draft.service === "europost" ? "bg-red-600 text-white" : "border"}`}
-                onClick={() => patch({ service: "europost" })}
+                onClick={() => patch({ service: "europost", tariff: draft.tariff === "Лайт" ? "Стандарт" : draft.tariff })}
               >
                 Европочта
               </button>
@@ -191,7 +191,7 @@ export function OrderModal({
                     onClick={() =>
                       patch({
                         addressOk: true,
-                        directoryAddress: [draft.city, draft.street, draft.house].filter(Boolean).join(", "),
+                        directoryAddress: [draft.index, draft.city, draft.street, draft.house].filter(Boolean).join(", "),
                       })
                     }
                   >

@@ -22,6 +22,10 @@ export async function GET() {
       soundEnabled: store.settings.soundEnabled,
       belpostTariffs: store.settings.belpostTariffs,
       europostOpsStart: store.settings.europostOpsStart,
+      senderName: store.settings.senderName,
+      senderPhone: store.settings.senderPhone,
+      senderAddress: store.settings.senderAddress,
+      senderIndex: store.settings.senderIndex,
     },
   });
 }
