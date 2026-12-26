@@ -12,14 +12,30 @@ type Analytics = {
   soldQty: number;
   avg: number;
   products: { name: string; qty: number; sum: number }[];
+  months: { month: string; revenue: number; delivered: number }[];
   inTransitCount: number;
   inTransitSum: number;
 };
 
+function isoDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function quarterRange(today: Date) {
+  const quarterStartMonth = Math.floor(today.getMonth() / 3) * 3;
+  const from = new Date(today.getFullYear(), quarterStartMonth, 1);
+  return { from: isoDate(from), to: isoDate(today) };
+}
+
 export default function AnalyticsPage() {
-  const [from, setFrom] = useState("2026-12-01");
-  const [to, setTo] = useState("2026-12-24");
+  const today = isoDate(new Date());
+  const [from, setFrom] = useState(today.slice(0, 8) + "01");
+  const [to, setTo] = useState(today);
   const [data, setData] = useState<Analytics | null>(null);
+  const [notice, setNotice] = useState("");
 
   async function load(nextFrom = from, nextTo = to) {
     const response = await fetch(`/api/analytics?from=${nextFrom}&to=${nextTo}`);
@@ -28,31 +44,53 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     void load();
+    // Initial range is the current month.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function preset(kind: string) {
-    const today = "2026-12-24";
+    const now = new Date();
+    const end = isoDate(now);
     if (kind === "today") {
-      setFrom(today);
-      setTo(today);
-      void load(today, today);
+      setFrom(end);
+      setTo(end);
+      void load(end, end);
     } else if (kind === "7") {
-      setFrom("2026-12-18");
-      setTo(today);
-      void load("2026-12-18", today);
+      const start = new Date(now);
+      start.setDate(now.getDate() - 6);
+      setFrom(isoDate(start));
+      setTo(end);
+      void load(isoDate(start), end);
     } else if (kind === "30") {
-      setFrom("2026-11-25");
-      setTo(today);
-      void load("2026-11-25", today);
+      const start = new Date(now);
+      start.setDate(now.getDate() - 29);
+      setFrom(isoDate(start));
+      setTo(end);
+      void load(isoDate(start), end);
     } else if (kind === "month") {
-      setFrom("2026-12-01");
-      setTo(today);
-      void load("2026-12-01", today);
+      const start = isoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+      setFrom(start);
+      setTo(end);
+      void load(start, end);
+    } else if (kind === "quarter") {
+      const range = quarterRange(now);
+      setFrom(range.from);
+      setTo(range.to);
+      void load(range.from, range.to);
     } else {
-      setFrom("2026-11-01");
-      setTo("2026-11-30");
-      void load("2026-11-01", "2026-11-30");
+      const start = isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+      const finish = isoDate(new Date(now.getFullYear(), now.getMonth(), 0));
+      setFrom(start);
+      setTo(finish);
+      void load(start, finish);
     }
+  }
+
+  async function loadQuarterDemo() {
+    const response = await fetch("/api/analytics/quarter-demo", { method: "POST" });
+    const payload = await response.json();
+    setNotice(payload.added ? `Добавлено учебных продаж: ${payload.added}` : "Учебный квартал уже загружен");
+    preset("quarter");
   }
 
   return (
@@ -68,13 +106,18 @@ export default function AnalyticsPage() {
           ["7", "7 дней"],
           ["30", "30 дней"],
           ["month", "Этот месяц"],
+          ["quarter", "Этот квартал"],
           ["prev", "Прошлый месяц"],
         ].map(([id, label]) => (
           <button key={id} className="rounded-full bg-white px-3 py-1 text-sm shadow-sm" onClick={() => preset(id)}>
             {label}
           </button>
         ))}
+        <button className="rounded-full bg-zinc-900 px-3 py-1 text-sm text-white" onClick={() => void loadQuarterDemo()}>
+          Загрузить учебный квартал
+        </button>
       </div>
+      {notice ? <p className="mb-3 text-sm text-emerald-700">{notice}</p> : null}
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="text-sm">
           С
@@ -103,6 +146,21 @@ export default function AnalyticsPage() {
               </div>
             ))}
           </div>
+          {data.months?.length ? (
+            <div className="mt-4 rounded-2xl border bg-white p-4">
+              <h2 className="font-medium">По месяцам</h2>
+              <ul className="mt-3 space-y-2 text-sm">
+                {data.months.map((item) => (
+                  <li key={item.month} className="flex justify-between">
+                    <span>
+                      {item.month} · {item.delivered} зак.
+                    </span>
+                    <span>{formatMoney(item.revenue)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="mt-4 rounded-2xl border bg-white p-4">
             <h2 className="font-medium">Что продано</h2>
             <p className="text-xs text-zinc-500">

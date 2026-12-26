@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 
 const PRODUCTS = [
@@ -53,6 +54,11 @@ export default function ShopPage() {
         <h1 className="mt-1 text-3xl font-semibold">Заявка с сайта</h1>
         <p className="mt-2 text-sm text-zinc-600">
           Оставьте контакты. Заявка уходит на сервер магазина и появляется в my CRM.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href="/landing" className="text-blue-700">
+            Отдельные лендинги товаров
+          </Link>
         </p>
 
         {done ? (
