@@ -43,6 +43,17 @@ export function OrdersBoard() {
   const [bulkMenu, setBulkMenu] = useState<"status" | "batch" | "print" | "sms" | null>(null);
   const [notice, setNotice] = useState("");
   const [check, setCheck] = useState<{ ready: number[]; fix: { id: number; problems: string[] }[]; service: DeliveryService } | null>(null);
+
+  async function openLabels(ids: number[], format: "thermal-150" | "euro") {
+    const chosen = orders.filter((order) => ids.includes(order.id));
+    const printable = chosen.filter((order) => order.track && order.batchId);
+    if (printable.length === 0) {
+      setNotice("Сначала отправьте заявку в партию Белпочты или Европочты, затем печатайте этикетку.");
+      return;
+    }
+    await stub("/api/stubs/print", { ids: printable.map((order) => order.id) });
+    window.open(`/dashboard/print/labels?ids=${printable.map((order) => order.id).join(",")}&format=${format}`, "_blank");
+  }
   const [csvOpen, setCsvOpen] = useState(false);
   const [csv, setCsv] = useState("id\n1");
 
@@ -324,9 +335,11 @@ export function OrdersBoard() {
                       <div>{order.service === "belpost" ? "Белпочта" : "Европочта"}</div>
                       <span className="rounded bg-blue-50 px-1.5 text-xs text-blue-700">{order.tariff}</span>
                       <div className="text-xs text-zinc-500">
-                        {order.source === "manual"
-                          ? `Вручную: ${order.city}`
-                          : `С лендинга: ${order.landingAddress || order.city}`}
+                        {order.service === "europost" && order.opsQuery
+                          ? order.opsQuery
+                          : order.source === "manual"
+                            ? `Вручную: ${order.city}`
+                            : `С лендинга: ${order.landingAddress || order.city}`}
                       </div>
                       {order.track ? <div className="text-xs">{order.track}</div> : null}
                     </td>
@@ -422,7 +435,8 @@ export function OrdersBoard() {
                 <button
                   className="block w-full px-2 py-1 text-left"
                   onClick={async () => {
-                    await stub("/api/stubs/batch", { ids: selected, service: "europost", action: "create" });
+                    const json = await stub("/api/stubs/batch", { ids: selected, service: "europost" });
+                    setCheck({ ready: json.ready, fix: json.fix, service: "europost" });
                     setBulkMenu(null);
                   }}
                 >
@@ -438,8 +452,7 @@ export function OrdersBoard() {
                 <button
                   className="block w-full px-2 py-1 text-left"
                   onClick={async () => {
-                    await stub("/api/stubs/print", { ids: selected });
-                    window.open(`/dashboard/print/labels?ids=${selected.join(",")}&format=thermal-150`, "_blank");
+                    await openLabels(selected, "thermal-150");
                     setBulkMenu(null);
                   }}
                 >
@@ -448,8 +461,7 @@ export function OrdersBoard() {
                 <button
                   className="block w-full px-2 py-1 text-left"
                   onClick={async () => {
-                    await stub("/api/stubs/print", { ids: selected });
-                    window.open(`/dashboard/print/labels?ids=${selected.join(",")}&format=euro`, "_blank");
+                    await openLabels(selected, "euro");
                     setBulkMenu(null);
                   }}
                 >
@@ -501,19 +513,25 @@ export function OrdersBoard() {
       {check ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-5">
-            <h2 className="text-lg font-semibold">Проверка перед Белпочтой</h2>
+            <h2 className="text-lg font-semibold">
+              Проверка перед {check.service === "europost" ? "Европочтой" : "Белпочтой"}
+            </h2>
             <p className="mt-2 text-sm">Готовы к отправке: {check.ready.join(", ") || "нет"}</p>
             <div className="mt-2 text-sm">
               Нужно исправить:
               {check.fix.length === 0 ? " нет" : check.fix.map((item) => ` #${item.id} (${item.problems.join(", ")})`).join("; ")}
             </div>
-            <p className="mt-2 text-xs text-zinc-500">Партия ещё не создана — можно отменить. Реальный API Белпочты не вызывается.</p>
+            <p className="mt-2 text-xs text-zinc-500">
+              Партия ещё не создана — можно отменить. Заявка сохраняется в локальном кабинете{" "}
+              {check.service === "europost" ? "Европочты" : "Белпочты"}, реальный API почты не вызывается.
+            </p>
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setCheck(null)}>Отмена</button>
               <button
                 className="rounded-full bg-zinc-900 px-4 py-2 text-white"
+                disabled={check.ready.length === 0}
                 onClick={async () => {
-                  await stub("/api/stubs/batch", { ids: check.ready, service: "belpost", action: "create" });
+                  await stub("/api/stubs/batch", { ids: check.ready, service: check.service, action: "create" });
                   setCheck(null);
                 }}
               >

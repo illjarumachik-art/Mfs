@@ -43,7 +43,10 @@ export async function POST(request: Request) {
     for (const order of selected) {
       const problems: string[] = [];
       if (!order.phone) problems.push("нет телефона");
-      if (service === "belpost" && !order.addressOk && !order.posteRestante) {
+      if (!order.customerName) problems.push("нет имени получателя");
+      const belpostAddressReady =
+        order.addressOk || order.posteRestante || Boolean(order.street && order.house && order.index);
+      if (service === "belpost" && !belpostAddressReady) {
         problems.push("адрес не из справочника");
       }
       if (service === "europost" && !order.opsId && !order.opsQuery) {
@@ -63,6 +66,12 @@ export async function POST(request: Request) {
       order.batchId = batchId;
       order.status = "in_batch";
       order.deliveryStatus = "В партии";
+      if (service === "belpost" && order.street && order.house && order.index) {
+        order.addressOk = true;
+        if (!order.directoryAddress) {
+          order.directoryAddress = [order.city, order.street, order.house].filter(Boolean).join(", ");
+        }
+      }
       order.track =
         service === "belpost"
           ? `PCLOCAL${String(order.id).padStart(6, "0")}BY`
