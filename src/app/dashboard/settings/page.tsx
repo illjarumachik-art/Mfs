@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { checkPostalToken, type PostalService } from "@/lib/postalToken";
 import type { Settings } from "@/lib/types";
 
 type SettingsPayload = Settings & {
@@ -26,6 +27,10 @@ export default function SettingsPage() {
   const [belpostApiKeyRaw, setBelpostApiKeyRaw] = useState("");
   const [europostTokenRaw, setEuropostTokenRaw] = useState("");
   const [smsTokenRaw, setSmsTokenRaw] = useState("");
+  const [belpostTokenCheck, setBelpostTokenCheck] = useState("");
+  const [europostTokenCheck, setEuropostTokenCheck] = useState("");
+  const [belpostTokenOk, setBelpostTokenOk] = useState<boolean | null>(null);
+  const [europostTokenOk, setEuropostTokenOk] = useState<boolean | null>(null);
 
   async function load() {
     const data = await fetch("/api/settings").then((r) => r.json());
@@ -38,6 +43,24 @@ export default function SettingsPage() {
 
   async function save() {
     if (!settings) return;
+    if (belpostApiKeyRaw) {
+      const belpost = checkPostalToken("belpost", belpostApiKeyRaw);
+      setBelpostTokenCheck(belpost.message);
+      setBelpostTokenOk(belpost.ok);
+      if (!belpost.ok) {
+        setNotice(belpost.message);
+        return;
+      }
+    }
+    if (europostTokenRaw) {
+      const europost = checkPostalToken("europost", europostTokenRaw);
+      setEuropostTokenCheck(europost.message);
+      setEuropostTokenOk(europost.ok);
+      if (!europost.ok) {
+        setNotice(europost.message);
+        return;
+      }
+    }
     await fetch("/api/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -48,6 +71,42 @@ export default function SettingsPage() {
     setEuropostTokenRaw("");
     setSmsTokenRaw("");
     await load();
+  }
+
+  function previewToken(service: PostalService, value: string) {
+    if (!value) {
+      if (service === "belpost") {
+        setBelpostTokenCheck("");
+        setBelpostTokenOk(null);
+      } else {
+        setEuropostTokenCheck("");
+        setEuropostTokenOk(null);
+      }
+      return;
+    }
+    const result = checkPostalToken(service, value);
+    if (service === "belpost") {
+      setBelpostTokenCheck(result.message);
+      setBelpostTokenOk(result.ok);
+    } else {
+      setEuropostTokenCheck(result.message);
+      setEuropostTokenOk(result.ok);
+    }
+  }
+
+  async function verifyToken(service: PostalService, value: string) {
+    const data = await fetch("/api/stubs/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ service, token: value }),
+    }).then((response) => response.json());
+    if (service === "belpost") {
+      setBelpostTokenCheck(data.message);
+      setBelpostTokenOk(Boolean(data.success));
+    } else {
+      setEuropostTokenCheck(data.message);
+      setEuropostTokenOk(Boolean(data.success));
+    }
   }
 
   if (!settings) return <div>Загрузка…</div>;
@@ -125,7 +184,7 @@ export default function SettingsPage() {
                 <p className="mt-1 text-xs text-zinc-500">В копии ключ хранится только локально. Реальный API Белпочты не вызывается.</p>
                 {settings.belpostApiKey ? <p className="mt-2 text-sm">Ключ {settings.belpostApiKey}</p> : null}
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <label className="text-sm">API-ключ Белпочты (партии)<input className="mt-1 w-full rounded-xl border px-3 py-2" placeholder="локальная строка, не боевой ключ" value={belpostApiKeyRaw} onChange={(e) => setBelpostApiKeyRaw(e.target.value)} /></label>
+                  <label className="text-sm">API-ключ Белпочты (партии)<input className="mt-1 w-full rounded-xl border px-3 py-2" placeholder="локальная строка, не боевой ключ" value={belpostApiKeyRaw} onChange={(e) => { setBelpostApiKeyRaw(e.target.value); previewToken("belpost", e.target.value); }} /></label>
                   <label className="text-sm">№ договора с Белпочтой<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.belpostContract} onChange={(e) => setSettings({ ...settings, belpostContract: e.target.value })} /></label>
                   <label className="text-sm">Номер счёта ЭЛС<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.belpostEls} onChange={(e) => setSettings({ ...settings, belpostEls: e.target.value })} /></label>
                   <label className="text-sm">Срок хранения на бланке<input type="number" className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.belpostStorageDays} onChange={(e) => setSettings({ ...settings, belpostStorageDays: Number(e.target.value) })} /></label>
@@ -156,23 +215,32 @@ export default function SettingsPage() {
                   <input type="checkbox" checked={settings.commentOnBlank} onChange={(e) => setSettings({ ...settings, commentOnBlank: e.target.checked })} />
                   Комментарий на бланке Белпочты
                 </label>
+                {belpostTokenCheck ? (
+                  <p className={`mt-3 text-sm ${belpostTokenOk ? "text-emerald-700" : "text-red-600"}`}>{belpostTokenCheck}</p>
+                ) : null}
+                <button
+                  className="mt-3 rounded-full border px-4 py-2 text-sm"
+                  onClick={() => void verifyToken("belpost", belpostApiKeyRaw)}
+                >
+                  Проверить токен Белпочты
+                </button>
               </section>
               <section className="rounded-2xl border bg-white p-5">
                 <h2 className="font-medium">Европочта — API и параметры</h2>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <label className="text-sm">URL API Европочты<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.europostApiUrl} onChange={(e) => setSettings({ ...settings, europostApiUrl: e.target.value })} /></label>
-                  <label className="text-sm">API Token Европочты<input className="mt-1 w-full rounded-xl border px-3 py-2" placeholder="локальная строка" value={europostTokenRaw} onChange={(e) => setEuropostTokenRaw(e.target.value)} /></label>
+                  <label className="text-sm">API Token Европочты<input className="mt-1 w-full rounded-xl border px-3 py-2" placeholder="локальная строка" value={europostTokenRaw} onChange={(e) => { setEuropostTokenRaw(e.target.value); previewToken("europost", e.target.value); }} /></label>
                   <label className="text-sm">УНП для Европочты<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.europostUnp} onChange={(e) => setSettings({ ...settings, europostUnp: e.target.value })} /></label>
                   <label className="text-sm">Вес по умолчанию (кг)<input type="number" className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.europostWeightKg} onChange={(e) => setSettings({ ...settings, europostWeightKg: Number(e.target.value) })} /></label>
                   <label className="text-sm">Формат ярлыка<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.europostLabelFormat} onChange={(e) => setSettings({ ...settings, europostLabelFormat: e.target.value })} /></label>
                   <label className="text-sm">ОПС отправки<input className="mt-1 w-full rounded-xl border px-3 py-2" value={settings.europostOpsStart} onChange={(e) => setSettings({ ...settings, europostOpsStart: e.target.value })} /></label>
                 </div>
+                {europostTokenCheck ? (
+                  <p className={`mt-3 text-sm ${europostTokenOk ? "text-emerald-700" : "text-red-600"}`}>{europostTokenCheck}</p>
+                ) : null}
                 <button
                   className="mt-3 rounded-full border px-4 py-2 text-sm"
-                  onClick={async () => {
-                    const data = await fetch("/api/stubs/token", { method: "POST" }).then((r) => r.json());
-                    setNotice(data.message);
-                  }}
+                  onClick={() => void verifyToken("europost", europostTokenRaw)}
                 >
                   Проверить Token
                 </button>
